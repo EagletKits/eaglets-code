@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ARENA, MAZE_WALLS, OPEN_OBSTACLES, ROBOT_SIZE, type SimRobot, type Gesture } from '../sim/simRobot';
+import { ARENA, MAZE_WALLS, OPEN_OBSTACLES, ROBOT_SIZE, WHEEL_BASE, type SimRobot, type Gesture } from '../sim/simRobot';
 
 interface Props {
   robot: SimRobot;
@@ -9,18 +9,38 @@ interface Props {
 
 const SCALE = 4;
 
+/** Touch the page only when something actually changed. */
+const shown = new WeakMap<Element, string>();
+const setText = (el: HTMLElement | null, text: string) => {
+  if (!el || shown.get(el) === text) return;
+  shown.set(el, text);
+  el.textContent = text;
+};
+const setBackground = (el: HTMLElement, colour: string) => {
+  if (shown.get(el) === colour) return;
+  shown.set(el, colour);
+  el.style.background = colour;
+};
+
 export function SimulatorView({ robot, running, advanced }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const readout = useRef<HTMLSpanElement>(null);
+  const ledStick = useRef<HTMLDivElement>(null);
   const [, force] = useState(0);
   const [layout, setLayout] = useState<'open' | 'maze'>('open');
 
   useEffect(() => {
     let frame = 0;
-    const draw = () => {
-      frame = 0;
-      const c = canvas.current;
-      if (!c) return;
-      const g = c.getContext('2d')!;
+    // The floor and boxes only change when someone edits them, so they're drawn once and reused.
+    const floor = document.createElement('canvas');
+    floor.width = ARENA.w * SCALE;
+    floor.height = ARENA.h * SCALE;
+    let floorKey = '';
+    const drawFloor = () => {
+      const key = robot.obstacles.map((o) => `${o.x},${o.y},${o.w},${o.h}`).join(';');
+      if (key === floorKey) return;
+      floorKey = key;
+      const g = floor.getContext('2d')!;
       g.setTransform(SCALE, 0, 0, SCALE, 0, 0);
       g.fillStyle = '#c3c9d2';
       g.fillRect(0, 0, ARENA.w, ARENA.h);
@@ -47,6 +67,16 @@ export function SimulatorView({ robot, running, advanced }: Props) {
         g.fill();
         g.stroke();
       }
+    };
+    const draw = () => {
+      frame = 0;
+      const c = canvas.current;
+      if (!c) return;
+      drawFloor();
+      const g = c.getContext('2d')!;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.drawImage(floor, 0, 0);
+      g.setTransform(SCALE, 0, 0, SCALE, 0, 0);
       if (robot.trail.length > 1) {
         g.strokeStyle = 'rgba(26,95,190,0.45)';
         g.lineWidth = 1.5;
@@ -55,7 +85,7 @@ export function SimulatorView({ robot, running, advanced }: Props) {
         g.stroke();
       }
       // Distance beam.
-      const d = Math.min(robot.distance(), 400);
+      const d = robot.distance();
       g.save();
       g.translate(robot.x, robot.y);
       g.rotate(robot.heading);
@@ -70,7 +100,7 @@ export function SimulatorView({ robot, running, advanced }: Props) {
       // The kit from above: tyres, yellow motors, birch base with clipped front corners, green board.
       const [w, h] = [ROBOT_SIZE.w / 2, ROBOT_SIZE.h / 2];
       g.fillStyle = '#1c1c1c';
-      for (const x of [-w - 3, w]) g.fillRect(x, 0, 3, 7);
+      for (const x of [-WHEEL_BASE / 2, WHEEL_BASE / 2]) g.fillRect(x - 1.3, 0, 2.6, 7);
       g.fillStyle = '#f5cd43';
       for (const x of [-w - 0.5, w - 2.5]) g.fillRect(x, 1.5, 3, 4);
       g.fillStyle = '#ecd9b0';
@@ -107,7 +137,10 @@ export function SimulatorView({ robot, running, advanced }: Props) {
         g.fill();
       }
       g.restore();
-      force((n) => (n + 1) % 1000000);
+      // Straight to the page: a React update per frame would redo the whole panel.
+      setText(readout.current, `Distance ${Math.round(d)} cm`);
+      const leds = ledStick.current?.children;
+      if (leds) for (let i = 0; i < leds.length; i++) setBackground(leds[i] as HTMLElement, robot.displayLed(i));
     };
     robot.onChange = () => {
       if (!frame) frame = requestAnimationFrame(draw);
@@ -121,6 +154,7 @@ export function SimulatorView({ robot, running, advanced }: Props) {
 
   const update = (patch: Partial<SimRobot['inputs']>) => {
     robot.inputs = { ...robot.inputs, ...patch };
+    force((n) => n + 1);
     robot.onChange?.();
   };
 
@@ -155,7 +189,7 @@ export function SimulatorView({ robot, running, advanced }: Props) {
           aria-label="Simulated robot arena. Click to add or remove boxes."
         />
         <div className="sim-arena-bar">
-          <span className="sim-readout">Distance {Math.round(robot.distance())} cm</span>
+          <span className="sim-readout" ref={readout} />
           <span className="sim-hint">{running ? 'Running…' : 'Click the floor to add a box'}</span>
           <div className="seg">
             <button className={layout === 'open' ? 'on' : ''} onClick={() => setArena('open')} disabled={running}>
@@ -171,9 +205,9 @@ export function SimulatorView({ robot, running, advanced }: Props) {
         </div>
       </div>
 
-      <div className="sim-leds" aria-label="LED stick">
+      <div className="sim-leds" aria-label="LED stick" ref={ledStick}>
         {robot.leds.map((_, i) => (
-          <span key={i} className="sim-led" style={{ background: robot.displayLed(i) }} />
+          <span key={i} className="sim-led" />
         ))}
       </div>
 

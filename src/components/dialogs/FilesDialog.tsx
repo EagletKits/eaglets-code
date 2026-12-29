@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal } from './Dialogs';
-import { checkRobotPath, robotFileName, type RobotStorage } from '../../robot/deviceFiles';
+import { LIBRARY_FILES, checkRobotPath, robotFileName, type RobotStorage } from '../../robot/deviceFiles';
 
-/** The four files Eaglets Code installs and keeps up to date by itself. */
-export const LIBRARY_FILES = new Set(['eaglets.py', 'eaglets_config.py', 'apds9960.py', 'lsm6ds3.py']);
 const TEXT_FILE = /\.(py|txt|json|csv|md|cfg|ini)$/i;
 
 export interface RobotFileOps {

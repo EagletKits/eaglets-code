@@ -3,6 +3,9 @@ import apdsPy from '../../firmware/apds9960.py?raw';
 import imuPy from '../../firmware/lsm6ds3.py?raw';
 import { renderConfigPy, type HardwareConfig } from '../hardware/config';
 
+/** The four files Eaglets Code installs and keeps up to date by itself. */
+export const LIBRARY_FILES = new Set(['eaglets.py', 'eaglets_config.py', 'apds9960.py', 'lsm6ds3.py']);
+
 export interface DeviceFile {
   name: string;
   content: string;

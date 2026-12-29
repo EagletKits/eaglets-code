@@ -38,15 +38,28 @@ interface Waiter {
 
 /** Buffers incoming bytes so protocol code can wait for a marker or a byte count. */
 export class ByteQueue {
-  private buf = new Uint8Array(0);
+  // Bytes live in store[start..end). Spare room at the end means a new chunk
+  // is appended without copying everything already waiting.
+  private store = new Uint8Array(1024);
+  private start = 0;
+  private end = 0;
+  /** Bytes ever handed out or dropped, so a position in the stream can be remembered. */
+  private gone = 0;
   private waiters = new Set<Waiter>();
   private failed: Error | null = null;
 
   push(chunk: Uint8Array) {
-    const next = new Uint8Array(this.buf.length + chunk.length);
-    next.set(this.buf);
-    next.set(chunk, this.buf.length);
-    this.buf = next;
+    if (this.end + chunk.length > this.store.length) {
+      const waiting = this.buf;
+      const need = waiting.length + chunk.length;
+      const next = need * 2 > this.store.length ? new Uint8Array(need * 2) : this.store;
+      next.set(waiting);
+      this.store = next;
+      this.start = 0;
+      this.end = waiting.length;
+    }
+    this.store.set(chunk, this.end);
+    this.end += chunk.length;
     for (const w of [...this.waiters]) w.check();
   }
 
@@ -58,20 +71,28 @@ export class ByteQueue {
 
   reset() {
     this.failed = null;
-    this.buf = new Uint8Array(0);
+    this.clear();
   }
 
   clear() {
-    this.buf = new Uint8Array(0);
+    this.gone += this.length;
+    this.start = this.end = 0;
   }
 
   get length() {
-    return this.buf.length;
+    return this.end - this.start;
+  }
+
+  /** The waiting bytes, without copying them. */
+  private get buf() {
+    return this.store.subarray(this.start, this.end);
   }
 
   private take(n: number) {
-    const out = this.buf.slice(0, n);
-    this.buf = this.buf.slice(n);
+    const out = this.store.slice(this.start, Math.min(this.start + n, this.end));
+    this.start += out.length;
+    this.gone += out.length;
+    if (this.start === this.end) this.start = this.end = 0;
     return out;
   }
 
@@ -117,10 +138,14 @@ export class ByteQueue {
   /** Resolve with everything up to and including `marker`. */
   readUntil(marker: string | Uint8Array, timeoutMs: number): Promise<Uint8Array> {
     const m = typeof marker === 'string' ? bytes(marker) : marker;
+    // Bytes already searched don't need searching again when the next chunk lands.
+    let searched = 0;
     return this.wait(
       () => {
-        const i = indexOf(this.buf, m);
-        return i < 0 ? undefined : this.take(i + m.length);
+        const i = indexOf(this.buf, m, Math.max(0, searched - this.gone));
+        if (i >= 0) return this.take(i + m.length);
+        searched = this.gone + Math.max(0, this.length - m.length + 1);
+        return undefined;
       },
       timeoutMs,
       () => `Timed out waiting for ${JSON.stringify(text(m))}; got ${JSON.stringify(text(this.buf).slice(-120))}`,

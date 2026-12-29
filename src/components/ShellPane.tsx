@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { ShellResult } from '../robot/connection';
+import { batchText, MAX_OUTPUT_CHARS } from '../lib/batchText';
 import { needsMore } from '../lib/shellInput';
 
 interface Line {
@@ -37,7 +38,7 @@ export function ShellPane({
     setLines((old) => {
       // Stream output into the last output line instead of one line per chunk.
       const last = old[old.length - 1];
-      if (kind === 'out' && last?.kind === 'out') return [...old.slice(0, -1), { kind, text: last.text + text }].slice(-500);
+      if (kind === 'out' && last?.kind === 'out') return [...old.slice(0, -1), { kind, text: (last.text + text).slice(-MAX_OUTPUT_CHARS) }];
       return [...old, { kind, text }].slice(-500);
     });
 
@@ -48,11 +49,14 @@ export function ShellPane({
     setInput('');
     add('in', src);
     setMine(true);
+    const out = batchText((t) => add('out', t.replace(/\r\n/g, '\n')));
     try {
-      const r = await exec(src, (t) => add('out', t.replace(/\r\n/g, '\n')));
+      const r = await exec(src, out.push);
+      out.flush();
       if (r?.status === 'error') add('err', r.error ?? 'Error');
       if (r?.status === 'stopped') add('info', 'Stopped.');
     } catch (e) {
+      out.flush();
       add('err', e instanceof Error ? e.message : String(e));
     } finally {
       setMine(false);

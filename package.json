@@ -1,7 +1,7 @@
 {
   "name": "eaglets-code",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.2.1",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -17,9 +17,9 @@
     "desktop": "npm run build && env -u ELECTRON_RUN_AS_NODE electron .",
     "desktop:dev": "env -u ELECTRON_RUN_AS_NODE ELECTRON_DEV_URL=http://localhost:5173 electron .",
     "desktop:pack": "npm run build && electron-packager . \"Eaglets Code\" --platform=darwin --out=release --overwrite --app-bundle-id=org.eaglets.code --icon=desktop/icon --ignore=\"^/(node_modules|src|tests|e2e|firmware|docs|scripts|public|release|\\\\.venv|\\\\.git)(/|$)\" --ignore=\"^/(vite|vitest|tsconfig|index|package-lock|README)\" --ignore=\"^/\\\\.\"",
-    "dist:mac": "npm run build && env -u ELECTRON_RUN_AS_NODE electron-builder --mac",
+    "dist:mac": "npm run build && env -u ELECTRON_RUN_AS_NODE electron-builder --mac && node scripts/shrink-dmg.mjs",
     "dist:win": "npm run build && env -u ELECTRON_RUN_AS_NODE electron-builder --win",
-    "dist": "npm run build && env -u ELECTRON_RUN_AS_NODE electron-builder --mac --win",
+    "dist": "npm run build && env -u ELECTRON_RUN_AS_NODE electron-builder --mac --win && node scripts/shrink-dmg.mjs",
     "notices": "node scripts/third-party-notices.mjs",
     "fetch-firmware": "node scripts/fetch-micropython.mjs"
   },
@@ -94,6 +94,9 @@
         }
       ],
       "hardenedRuntime": false
+    },
+    "dmg": {
+      "writeUpdateInfo": false
     },
     "win": {
       "icon": "desktop/icon.png",

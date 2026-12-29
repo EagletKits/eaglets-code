@@ -42,6 +42,7 @@ export const BlocklyWorkspace = forwardRef<WorkspaceHandle, Props>(function Bloc
   const host = useRef<HTMLDivElement>(null);
   const ws = useRef<Blockly.WorkspaceSvg | null>(null);
   const warned = useRef<Set<string>>(new Set());
+  const glow = useRef<{ id: string | null; frame: number }>({ id: null, frame: 0 });
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -86,7 +87,14 @@ export const BlocklyWorkspace = forwardRef<WorkspaceHandle, Props>(function Bloc
     redo: () => ws.current?.undo(true),
     clear: () => ws.current?.clear(),
     cleanUp: () => ws.current?.cleanUp(),
-    highlight: (id) => ws.current?.highlightBlock(id),
+    // A program can pass thousands of blocks a second; only the latest one per screen frame can be seen.
+    highlight: (id) => {
+      glow.current.id = id;
+      glow.current.frame ||= requestAnimationFrame(() => {
+        glow.current.frame = 0;
+        ws.current?.highlightBlock(glow.current.id);
+      });
+    },
     showProblem: (blockId, message) => {
       const w = ws.current;
       if (!w || !blockId) return;

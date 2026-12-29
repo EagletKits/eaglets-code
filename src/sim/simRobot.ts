@@ -18,8 +18,12 @@ export interface Rect {
 
 export const ARENA = { w: 240, h: 160 };
 export const ROBOT_SIZE = { w: 16, h: 20 };
-const WHEEL_BASE = 13;
+/** Distance between the tyre centres, from the V6 CAD (tyres sit 77 to 103 mm either side of the middle). */
+export const WHEEL_BASE = 18;
 const TOP_SPEED_CM_S = 55;
+/** How often the robot moves, and how much of that a program's loops may use. */
+const STEP_MS = 16;
+const WORK_MS = 1;
 const NUM_LEDS = 8;
 
 export type Gesture = 'left' | 'right' | 'up' | 'down';
@@ -85,7 +89,7 @@ export class SimRobot {
   private physics: ReturnType<typeof setInterval> | null = null;
   private lastPhysics = 0;
   private deadline: number | null = null;
-  private lastYield = 0;
+  private sliceStart = 0;
   private turnedRad = 0;
   private shakePending = false;
   private gesture: { dir: Gesture; at: number } | null = null;
@@ -117,7 +121,7 @@ export class SimRobot {
     this.brightness = 100;
     this.deadline = null;
     this.lastPhysics = performance.now();
-    this.physics ??= setInterval(() => this.step(), 16);
+    this.physics ??= setInterval(() => this.step(), STEP_MS);
   }
 
   async shutdown() {
@@ -157,8 +161,8 @@ export class SimRobot {
         if (!last || Math.hypot(last[0] - nx, last[1] - ny) > 2) this.trail.push([nx, ny]);
         if (this.trail.length > 600) this.trail.shift();
       }
+      this.onChange?.(); // standing still looks the same, so there's nothing to redraw
     }
-    this.onChange?.();
   }
 
   private collides(x: number, y: number) {
@@ -186,13 +190,19 @@ export class SimRobot {
     });
   }
 
-  /** Inserted into every loop so tight loops still let the page update and Stop work. */
+  /**
+   * Inserted into every loop so tight loops still let the page update and Stop work.
+   * The robot only moves once per STEP_MS, so a loop that has worked for WORK_MS
+   * rests until the next step: checking a sensor again sooner gives the same answer
+   * and only drains the laptop's battery.
+   */
   async tick() {
     this.check();
     const now = performance.now();
-    if (now - this.lastYield > 15) {
-      this.lastYield = now;
-      await new Promise((r) => setTimeout(r, 0));
+    const worked = now - this.sliceStart;
+    if (worked > WORK_MS) {
+      await new Promise((r) => setTimeout(r, Math.max(0, STEP_MS - worked)));
+      this.sliceStart = performance.now();
       this.check();
     }
   }
@@ -331,15 +341,34 @@ export class SimRobot {
   }
 
   distance() {
-    const fx = this.x + Math.sin(this.heading) * (ROBOT_SIZE.h / 2);
-    const fy = this.y - Math.cos(this.heading) * (ROBOT_SIZE.h / 2);
-    for (let d = 2; d <= 400; d += 0.5) {
-      const px = fx + Math.sin(this.heading) * d;
-      const py = fy - Math.cos(this.heading) * d;
-      const hit = px < 0 || py < 0 || px > ARENA.w || py > ARENA.h || this.obstacles.some((o) => px >= o.x && px <= o.x + o.w && py >= o.y && py <= o.y + o.h);
-      if (hit) return Math.round(d * 10) / 10;
+    const dx = Math.sin(this.heading);
+    const dy = -Math.cos(this.heading);
+    const fx = this.x + dx * (ROBOT_SIZE.h / 2);
+    const fy = this.y + dy * (ROBOT_SIZE.h / 2);
+    // How far the beam goes before it leaves the arena. The sensor reads in half-centimetre steps from 2 cm.
+    const outX = dx > 0 ? (ARENA.w - fx) / dx : dx < 0 ? -fx / dx : fx < 0 || fx > ARENA.w ? 0 : Infinity;
+    const outY = dy > 0 ? (ARENA.h - fy) / dy : dy < 0 ? -fy / dy : fy < 0 || fy > ARENA.h ? 0 : Infinity;
+    let nearest = Math.max(2, Math.floor(Math.min(outX, outY) * 2) / 2 + 0.5);
+    for (const o of this.obstacles) {
+      // Where the beam is level with the box across, then up and down. It hits while it's both at once.
+      let near = -Infinity;
+      let far = Infinity;
+      if (dx !== 0) {
+        const a = (o.x - fx) / dx;
+        const b = (o.x + o.w - fx) / dx;
+        near = a < b ? a : b;
+        far = a < b ? b : a;
+      } else if (fx < o.x || fx > o.x + o.w) continue;
+      if (dy !== 0) {
+        const a = (o.y - fy) / dy;
+        const b = (o.y + o.h - fy) / dy;
+        near = Math.max(near, a < b ? a : b);
+        far = Math.min(far, a < b ? b : a);
+      } else if (fy < o.y || fy > o.y + o.h) continue;
+      const d = Math.max(2, Math.ceil(near * 2) / 2);
+      if (d <= far && d < nearest) nearest = d;
     }
-    return 400;
+    return Math.min(400, nearest);
   }
 
   async wait_for_object(cm: unknown) {

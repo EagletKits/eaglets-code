@@ -1,7 +1,7 @@
 'use strict';
-const { app, BrowserWindow, Menu, dialog, ipcMain, net, protocol, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, shell } = require('electron');
+const { readFile } = require('node:fs/promises');
 const path = require('node:path');
-const { pathToFileURL } = require('node:url');
 const { choosePort } = require('./ports.cjs');
 const { findBootDrive, writeFirmware } = require('./bootDrive.cjs');
 
@@ -10,16 +10,35 @@ const DEV_URL = process.env.ELECTRON_DEV_URL; // e.g. http://localhost:5173 whil
 const MOCK = process.env.EAGLETS_MOCK === '1'; // practice robot instead of USB, for testing
 
 // Web Serial only works in a secure context, so the built app is served from a
-// custom secure scheme rather than file://.
-protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+// custom secure scheme rather than file://. codeCache keeps the compiled code
+// between launches, so only the first launch has to compile it.
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }]);
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.gif': 'image/gif',
+  '.cur': 'image/x-icon',
+  '.mp3': 'audio/mpeg',
+  '.woff2': 'font/woff2',
+};
 
 function serveDist() {
-  protocol.handle('app', (request) => {
+  protocol.handle('app', async (request) => {
     const { pathname } = new URL(request.url);
     const rel = decodeURIComponent(pathname === '/' ? '/index.html' : pathname);
     const file = path.normalize(path.join(DIST, rel));
     if (!file.startsWith(DIST + path.sep)) return new Response('Not found', { status: 404 });
-    return net.fetch(pathToFileURL(file).toString());
+    try {
+      return new Response(await readFile(file), { headers: { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' } });
+    } catch {
+      return new Response('Not found', { status: 404 });
+    }
   });
 }
 

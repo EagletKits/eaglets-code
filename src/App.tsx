@@ -1,30 +1,48 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BlocklyWorkspace, showWholeProgram, type WorkspaceHandle } from './components/BlocklyWorkspace';
 import { SimulatorView } from './components/SimulatorView';
 import { Icon } from './components/Icon';
 import { RobotFace } from './components/RobotFace';
-import { CodeEditor } from './components/CodeEditor';
-import { FilesDialog, LIBRARY_FILES, SaveToRobotDialog, type RobotFileOps } from './components/dialogs/FilesDialog';
-import { FirmwareDialog } from './components/dialogs/FirmwareDialog';
+import type { RobotFileOps } from './components/dialogs/FilesDialog';
 import { ShellPane } from './components/ShellPane';
 import { Plotter } from './components/Plotter';
-import { AboutDialog, ConfirmDialog, HelpDialog, PythonDialog, SettingsDialog, StartersDialog } from './components/dialogs/Dialogs';
 import { generatePython } from './generators/python';
 import { generateSimulatorJs } from './generators/javascript';
 import { checkProgram, type ProgramProblem } from './blocks/validate';
 import { autosave, downloadText, loadAutosave, loadIntoWorkspace, parseProject, ProjectError, safeFileName, serializeProject } from './projects/projectFile';
 import { STARTER_PROJECTS, type StarterProject } from './projects/starters';
 import { RobotConnection, RobotBusyError, NotConnectedError, type RobotState, type ShellResult } from './robot/connection';
-import { MockMicroPythonDevice } from './robot/mockDevice';
 import { RPI_USB_VENDOR_ID, WebSerialTransport, knownRobotPorts, requestRobotPort, webSerialSupported } from './robot/webSerial';
 import { connectionErrorMessage, errorLine as tracebackLine } from './robot/friendlyErrors';
 import { programPrinted, studentNotice } from './robot/studentText';
 import { appendLog, type LogEntry, type LogKind } from './lib/debugLog';
-import { DebugPanel } from './components/dialogs/DebugPanel';
-import { plainLibraryFiles } from './robot/deviceFiles';
+import { batchText } from './lib/batchText';
+import { LIBRARY_FILES, plainLibraryFiles } from './robot/deviceFiles';
 import { PROJECT_OR_PY_TYPE, PY_TYPE, canSaveInPlace, pickFile, saveAs, writeHandle, type PickedFile } from './projects/localFiles';
 import { normalizeConfig, type HardwareConfig } from './hardware/config';
 import { SimRobot, runOnSimulator } from './sim/simRobot';
+
+// Not needed to show the first screen, so they load just after it (see loadTheRest).
+const parts = {
+  editor: () => import('./components/CodeEditor'),
+  dialogs: () => import('./components/dialogs/Dialogs'),
+  files: () => import('./components/dialogs/FilesDialog'),
+  firmware: () => import('./components/dialogs/FirmwareDialog'),
+  debug: () => import('./components/dialogs/DebugPanel'),
+};
+const CodeEditor = lazy(() => parts.editor().then((m) => ({ default: m.CodeEditor })));
+const AboutDialog = lazy(() => parts.dialogs().then((m) => ({ default: m.AboutDialog })));
+const ConfirmDialog = lazy(() => parts.dialogs().then((m) => ({ default: m.ConfirmDialog })));
+const HelpDialog = lazy(() => parts.dialogs().then((m) => ({ default: m.HelpDialog })));
+const PythonDialog = lazy(() => parts.dialogs().then((m) => ({ default: m.PythonDialog })));
+const SettingsDialog = lazy(() => parts.dialogs().then((m) => ({ default: m.SettingsDialog })));
+const StartersDialog = lazy(() => parts.dialogs().then((m) => ({ default: m.StartersDialog })));
+const FilesDialog = lazy(() => parts.files().then((m) => ({ default: m.FilesDialog })));
+const SaveToRobotDialog = lazy(() => parts.files().then((m) => ({ default: m.SaveToRobotDialog })));
+const FirmwareDialog = lazy(() => parts.firmware().then((m) => ({ default: m.FirmwareDialog })));
+const DebugPanel = lazy(() => parts.debug().then((m) => ({ default: m.DebugPanel })));
+/** Fetch the other parts once the first screen is up, so opening them later is instant. */
+const loadTheRest = () => Object.values(parts).forEach((load) => void load().catch(() => {}));
 
 type Target = 'robot' | 'sim';
 type Dialog = null | 'starters' | 'python' | 'settings' | 'help' | 'about' | 'clear' | 'saveToRobot' | 'resetCode' | 'files' | 'firmware' | 'saveRobotFile';
@@ -125,13 +143,22 @@ export default function App() {
     return () => window.removeEventListener('mousedown', onDown);
   }, []);
   const loaded = useRef(false);
+  useEffect(() => {
+    const t = setTimeout(loadTheRest, 300);
+    return () => clearTimeout(t);
+  }, []);
 
   const sim = useMemo(() => new SimRobot(config), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     sim.config = config;
   }, [sim, config]);
 
-  const appendConsole = useCallback((t: string) => setConsoleText((old) => (old + t).slice(-20000)), []);
+  const output = useMemo(() => batchText((t) => setConsoleText((old) => (old + t).slice(-20000))), []);
+  const appendConsole = output.push;
+  const clearConsole = () => {
+    output.clear();
+    setConsoleText('');
+  };
 
   const robot = useMemo(
     () =>
@@ -199,24 +226,43 @@ export default function App() {
     return code;
   }, [projectName]);
 
+  // Autosave once things go quiet, not on every key press, and always before the window closes.
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onWorkspaceChange = useCallback(() => {
+  const nameRef = useRef(projectName);
+  nameRef.current = projectName;
+  const saveNow = useCallback(() => {
+    if (!saveTimer.current) return;
+    clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    const w = ws.current?.workspace();
+    if (w) autosave(serializeProject(w, nameRef.current, codeRef.current));
+  }, []);
+  const saveSoon = useCallback(() => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => {
-      const w = ws.current?.workspace();
-      if (!w) return;
-      autosave(serializeProject(w, projectName, codeRef.current));
-      if (problems.length) {
-        ws.current?.clearProblems();
-        setProblems([]);
-      }
+    saveTimer.current = setTimeout(saveNow, 400);
+  }, [saveNow]);
+  useEffect(() => {
+    window.addEventListener('pagehide', saveNow);
+    return () => window.removeEventListener('pagehide', saveNow);
+  }, [saveNow]);
+
+  const problemTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hasProblems = useRef(false);
+  hasProblems.current = problems.length > 0;
+  const onWorkspaceChange = useCallback(() => {
+    saveSoon();
+    if (!hasProblems.current) return;
+    // Give the hint a moment, as before: the change may be the hint itself appearing.
+    clearTimeout(problemTimer.current);
+    problemTimer.current = setTimeout(() => {
+      ws.current?.clearProblems();
+      setProblems([]);
     }, 400);
-  }, [projectName, problems.length]);
+  }, [saveSoon]);
 
   useEffect(() => {
-    const w = ws.current?.workspace();
-    if (w && loaded.current) autosave(serializeProject(w, projectName, codeRef.current));
-  }, [projectName, code, codeDirty]);
+    if (loaded.current) saveSoon();
+  }, [projectName, code, codeDirty, saveSoon]);
 
   const busy = robotState === 'running' || robotState === 'stopping' || robotState === 'installing' || robotState === 'working' || simRunning;
   const running = (target === 'robot' && (robotState === 'running' || robotState === 'stopping')) || (target === 'sim' && simRunning);
@@ -252,6 +298,7 @@ export default function App() {
     if (!opts.quiet) setNotice(null);
     try {
       if (MOCK) {
+        const { MockMicroPythonDevice } = await import('./robot/mockDevice');
         const info = await robot.connect(
           new MockMicroPythonDevice({
             programMs: 3000,
@@ -345,7 +392,7 @@ export default function App() {
     }
     if (mode === 'blocks' && !validate()) return;
     const w = ws.current!.workspace()!;
-    setConsoleText('');
+    clearConsole();
     setErrorLine(null);
     if (target === 'sim' && mode === 'blocks') {
       addLog('action', 'Run on simulator');
@@ -762,15 +809,17 @@ export default function App() {
                   </button>
                 </div>
               </div>
-              <CodeEditor
-                value={code}
-                errorLine={errorLine}
-                onChange={(t) => {
-                  setCode(t);
-                  setCodeDirty(true);
-                  setErrorLine(null);
-                }}
-              />
+              <Suspense fallback={<div className="code-host" />}>
+                <CodeEditor
+                  value={code}
+                  errorLine={errorLine}
+                  onChange={(t) => {
+                    setCode(t);
+                    setCodeDirty(true);
+                    setErrorLine(null);
+                  }}
+                />
+              </Suspense>
               <ShellPane exec={runShell} onStop={() => void stop()} running={robotState === 'running' || robotState === 'stopping'} disabled={usbAvailable ? null : 'The Shell needs USB: use Chrome, Edge or the desktop app.'} />
             </div>
           )}
@@ -899,7 +948,7 @@ export default function App() {
                   <button className="link" onClick={() => setShowPlot((p) => !p)} aria-pressed={showPlot}>
                     {showPlot ? 'hide plot' : 'plot'}
                   </button>
-                  <button className="link" onClick={() => setConsoleText('')}>
+                  <button className="link" onClick={clearConsole}>
                     clear
                   </button>
                 </span>
@@ -932,6 +981,7 @@ export default function App() {
             </div>
           )}
 
+          <Suspense fallback={null}>
           {debug && (
             <DebugPanel
               log={log}
@@ -952,9 +1002,11 @@ export default function App() {
               onTurnOff={() => setDebug(false)}
             />
           )}
+          </Suspense>
         </aside>
       </main>
 
+      <Suspense fallback={null}>
       {dialog === 'starters' && <StartersDialog onPick={pickStarter} onClose={() => setDialog(null)} />}
       {dialog === 'python' && <PythonDialog code={python} onDownload={downloadPython} onClose={() => setDialog(null)} />}
       {dialog === 'settings' && (
@@ -1038,6 +1090,7 @@ export default function App() {
           onClose={() => setDialog(null)}
         />
       )}
+      </Suspense>
     </div>
   );
 }

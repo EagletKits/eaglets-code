@@ -81,6 +81,7 @@ await step('no starter hides its start block, even in a short window', async () 
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   if (!overflowing) throw new Error('no starter was bigger than the window, so this proved nothing');
+  await page.waitForTimeout(500); // let autosave finish before clearing it
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.waitForSelector('.blocklyDraggable');
