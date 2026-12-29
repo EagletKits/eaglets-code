@@ -40,6 +40,53 @@ await step('first program is loaded', async () => {
   if (n < 1) throw new Error('no blocks on workspace');
 });
 
+// Where the program sits in the visible canvas (right of the toolbox), in pixels.
+const placement = () => page.evaluate(() => {
+  const svg = document.querySelector('.blocklySvg').getBoundingClientRect();
+  const left = document.querySelector('.blocklyToolbox, .blocklyToolboxDiv').getBoundingClientRect().right;
+  const all = [...document.querySelectorAll('.blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas > .blocklyDraggable')].map((e) => e.getBoundingClientRect());
+  const x0 = Math.min(...all.map((r) => r.left)), x1 = Math.max(...all.map((r) => r.right));
+  const y0 = Math.min(...all.map((r) => r.top)), y1 = Math.max(...all.map((r) => r.bottom));
+  return { left: x0 - left, right: svg.right - x1, top: y0 - svg.top, bottom: svg.bottom - y1 };
+});
+// Centred means equal gaps on opposite sides. 8 px covers the block tabs that Blockly leaves out of its own size.
+const mustBeCentred = async () => {
+  const g = await placement();
+  if (g.left < 0 || g.top < 0) throw new Error(`cut off: ${JSON.stringify(g)}`);
+  if (Math.abs(g.left - g.right) > 8 || Math.abs(g.top - g.bottom) > 8) throw new Error(`not centred: ${JSON.stringify(g)}`);
+};
+
+await step('first program is centred, now and after a reload', async () => {
+  await mustBeCentred();
+  await page.reload();
+  await page.waitForSelector('.blocklyDraggable');
+  await page.waitForTimeout(600);
+  await mustBeCentred();
+});
+
+await step('no starter hides its start block, even in a short window', async () => {
+  await page.setViewportSize({ width: 1024, height: 420 });
+  await page.getByRole('button', { name: /Starters/ }).click();
+  await page.waitForSelector('.starter-card');
+  const names = await page.locator('.starter-card').count();
+  await page.keyboard.press('Escape');
+  let overflowing = 0;
+  for (let i = 0; i < names; i++) {
+    if (!(await page.locator('.starter-card').count())) await page.getByRole('button', { name: /Starters/ }).click();
+    await page.locator('.starter-card').nth(i).click();
+    await page.waitForTimeout(150);
+    const g = await placement();
+    if (g.top < 0 || g.left < 0) throw new Error(`starter ${i + 1} is cut off: ${JSON.stringify(g)}`);
+    if (g.bottom < 0 || g.right < 0) overflowing++;
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  if (!overflowing) throw new Error('no starter was bigger than the window, so this proved nothing');
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.waitForSelector('.blocklyDraggable');
+  await page.waitForTimeout(600);
+});
+
 await step('toolbox categories present', async () => {
   for (const c of ['Start', 'Movement', 'Lights', 'Sensors', 'Logic', 'Loops', 'Variables', 'Functions']) {
     await page.getByRole('treeitem', { name: c }).first().waitFor({ timeout: 2000 }).catch(async () => {

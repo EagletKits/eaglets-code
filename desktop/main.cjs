@@ -81,7 +81,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     title: 'Eaglets Code',
-    backgroundColor: '#0b1633',
+    backgroundColor: '#1A5FBE',
     // spellcheck off: Chromium's spellchecker can download dictionaries from
     // Google, and the privacy policy promises the app makes no network requests.
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, preload: path.join(__dirname, 'preload.cjs') },

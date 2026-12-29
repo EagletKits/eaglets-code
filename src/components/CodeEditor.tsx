@@ -9,11 +9,11 @@ import { python } from '@codemirror/lang-python';
 const theme = EditorView.theme({
   '&': { height: '100%', fontSize: '15px', backgroundColor: '#ffffff' },
   '.cm-scroller': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', lineHeight: '1.6' },
-  '.cm-gutters': { backgroundColor: '#f1f7ff', color: '#8a97ad', border: 'none' },
-  '.cm-activeLine': { backgroundColor: '#f4f8ff' },
-  '.cm-activeLineGutter': { backgroundColor: '#e5efff' },
+  '.cm-gutters': { backgroundColor: '#eceef2', color: '#5d6573', border: 'none' },
+  '.cm-activeLine': { backgroundColor: '#f3f4f7' },
+  '.cm-activeLineGutter': { backgroundColor: '#dfe3ea' },
   '&.cm-focused': { outline: 'none' },
-  '.cm-error-line': { backgroundColor: '#fff1e6', boxShadow: 'inset 3px 0 0 #e8590c' },
+  '.cm-error-line': { backgroundColor: '#fbdcd8' },
 });
 
 /** The line a run failed on. Cleared as soon as the code is edited. */

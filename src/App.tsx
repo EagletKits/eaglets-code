@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BlocklyWorkspace, type WorkspaceHandle } from './components/BlocklyWorkspace';
+import { BlocklyWorkspace, showWholeProgram, type WorkspaceHandle } from './components/BlocklyWorkspace';
 import { SimulatorView } from './components/SimulatorView';
 import { Icon } from './components/Icon';
 import { RobotFace } from './components/RobotFace';
@@ -185,6 +185,7 @@ export default function App() {
         loadIntoWorkspace(w, STARTER_PROJECTS[0].workspace);
         setProjectName('My first program');
       }
+      showWholeProgram(w);
     } catch {
       /* start empty */
     }
@@ -475,6 +476,7 @@ export default function App() {
       setSavedCode(null);
       setErrorLine(null);
       loadIntoWorkspace(w, p.workspace);
+      showWholeProgram(w);
       setProjectName(p.name);
       setCode(p.code ?? '');
       setCodeDirty(p.code !== undefined);
@@ -573,7 +575,7 @@ export default function App() {
     setMode('blocks');
     setDialog(null);
     setNotice({ kind: 'info', text: `${s.title}: ${s.challenge}` });
-    w.scrollCenter();
+    showWholeProgram(w);
   };
 
   const downloadPython = () => {

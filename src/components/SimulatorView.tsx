@@ -7,7 +7,7 @@ interface Props {
   advanced: boolean;
 }
 
-const SCALE = 2;
+const SCALE = 4;
 
 export function SimulatorView({ robot, running, advanced }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -22,9 +22,9 @@ export function SimulatorView({ robot, running, advanced }: Props) {
       if (!c) return;
       const g = c.getContext('2d')!;
       g.setTransform(SCALE, 0, 0, SCALE, 0, 0);
-      g.fillStyle = '#f9fbff';
+      g.fillStyle = '#c3c9d2';
       g.fillRect(0, 0, ARENA.w, ARENA.h);
-      g.strokeStyle = '#e1e9f5';
+      g.strokeStyle = '#b0b8c3';
       g.lineWidth = 0.5;
       for (let x = 20; x < ARENA.w; x += 20) {
         g.beginPath();
@@ -38,14 +38,17 @@ export function SimulatorView({ robot, running, advanced }: Props) {
         g.lineTo(ARENA.w, y);
         g.stroke();
       }
-      g.fillStyle = '#0b1633';
+      g.fillStyle = '#dcc394';
+      g.strokeStyle = '#4b3221';
+      g.lineWidth = 1;
       for (const o of robot.obstacles) {
         g.beginPath();
-        g.roundRect(o.x, o.y, o.w, o.h, 2);
+        g.rect(o.x, o.y, o.w, o.h);
         g.fill();
+        g.stroke();
       }
       if (robot.trail.length > 1) {
-        g.strokeStyle = 'rgba(47,128,237,0.35)';
+        g.strokeStyle = 'rgba(26,95,190,0.45)';
         g.lineWidth = 1.5;
         g.beginPath();
         robot.trail.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
@@ -56,7 +59,7 @@ export function SimulatorView({ robot, running, advanced }: Props) {
       g.save();
       g.translate(robot.x, robot.y);
       g.rotate(robot.heading);
-      g.strokeStyle = d < 15 ? 'rgba(255,107,107,0.8)' : 'rgba(255,200,87,0.7)';
+      g.strokeStyle = d < 15 ? '#c52c2a' : '#1a5fbe';
       g.setLineDash([2, 2]);
       g.lineWidth = 1;
       g.beginPath();
@@ -64,27 +67,45 @@ export function SimulatorView({ robot, running, advanced }: Props) {
       g.lineTo(0, -ROBOT_SIZE.h / 2 - d);
       g.stroke();
       g.setLineDash([]);
-      // Body.
-      g.fillStyle = '#2f80ed';
+      // The kit from above: tyres, yellow motors, birch base with clipped front corners, green board.
+      const [w, h] = [ROBOT_SIZE.w / 2, ROBOT_SIZE.h / 2];
+      g.fillStyle = '#1c1c1c';
+      for (const x of [-w - 3, w]) g.fillRect(x, 0, 3, 7);
+      g.fillStyle = '#f5cd43';
+      for (const x of [-w - 0.5, w - 2.5]) g.fillRect(x, 1.5, 3, 4);
+      g.fillStyle = '#ecd9b0';
+      g.strokeStyle = '#4b3221';
+      g.lineWidth = 0.6;
       g.beginPath();
-      g.roundRect(-ROBOT_SIZE.w / 2, -ROBOT_SIZE.h / 2, ROBOT_SIZE.w, ROBOT_SIZE.h, 3);
+      g.moveTo(-w + 1.5, h);
+      g.lineTo(w - 1.5, h);
+      g.lineTo(w - 1.5, -h + 2);
+      g.lineTo(w - 3.5, -h);
+      g.lineTo(-w + 3.5, -h);
+      g.lineTo(-w + 1.5, -h + 2);
+      g.closePath();
       g.fill();
-      g.fillStyle = '#0b1633';
-      g.fillRect(-ROBOT_SIZE.w / 2 - 3, -4, 3, 9);
-      g.fillRect(ROBOT_SIZE.w / 2, -4, 3, 9);
-      // LED stick across the front.
+      g.stroke();
+      g.fillStyle = '#08665b';
+      g.fillRect(-3.6, -3.5, 7.2, 9.5);
+      // The distance sensor's two round eyes show which way is forward.
+      g.fillStyle = '#1a5fbe';
+      g.fillRect(-4, -h - 1.2, 8, 2.2);
+      g.fillStyle = '#e8edf5';
+      for (const x of [-2.1, 2.1]) {
+        g.beginPath();
+        g.arc(x, -h - 0.1, 1, 0, Math.PI * 2);
+        g.fill();
+      }
+      // LED stick behind it.
+      g.fillStyle = '#1c1c1c';
+      g.fillRect(-6, -h + 2.2, 12, 2.4);
       for (let i = 0; i < 8; i++) {
         g.fillStyle = robot.displayLed(i);
         g.beginPath();
-        g.arc(-6.3 + i * 1.8, -ROBOT_SIZE.h / 2 + 2.5, 0.9, 0, Math.PI * 2);
+        g.arc(-5.1 + i * 1.46, -h + 3.4, 0.68, 0, Math.PI * 2);
         g.fill();
       }
-      g.fillStyle = '#ffc857';
-      g.beginPath();
-      g.moveTo(0, -ROBOT_SIZE.h / 2 - 3);
-      g.lineTo(-3, -ROBOT_SIZE.h / 2 + 0.5);
-      g.lineTo(3, -ROBOT_SIZE.h / 2 + 0.5);
-      g.fill();
       g.restore();
       force((n) => (n + 1) % 1000000);
     };
@@ -152,7 +173,7 @@ export function SimulatorView({ robot, running, advanced }: Props) {
 
       <div className="sim-leds" aria-label="LED stick">
         {robot.leds.map((_, i) => (
-          <span key={i} className="sim-led" style={{ background: robot.displayLed(i), boxShadow: `0 0 10px ${robot.displayLed(i)}` }} />
+          <span key={i} className="sim-led" style={{ background: robot.displayLed(i) }} />
         ))}
       </div>
 

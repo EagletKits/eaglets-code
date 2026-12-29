@@ -5,9 +5,9 @@ What has to be true before Eaglets Code goes to the public. This isn't legal adv
 ## Done in the app
 
 - [x] **Project licence.** MIT, © 2026 Eaglets (`LICENSE`, `"license": "MIT"` in package.json, copyright in the installers).
-- [x] **Third-party licences.** Blockly and its field plugins (Apache-2.0), React, CodeMirror and Lezer (MIT), and the Fredoka font (OFL-1.1) all require their notices to ship with the app. The minified bundle strips them, so `npm run notices` collects them into `THIRD_PARTY_NOTICES.txt`, which ships in the app and next to the installers. Electron and Chromium licences are added by electron-builder. `tests/notices.test.ts` fails if a new import isn't covered.
+- [x] **Third-party licences.** Blockly and its field plugins (Apache-2.0), React, CodeMirror and Lezer (MIT), and the Hanken Grotesk and League Spartan fonts (OFL-1.1) all require their notices to ship with the app. The minified bundle strips them, so `npm run notices` collects them into `THIRD_PARTY_NOTICES.txt`, which ships in the app and next to the installers. Electron and Chromium licences are added by electron-builder. `tests/notices.test.ts` fails if a new import isn't covered.
 - [x] **Privacy policy** (`PRIVACY.md`, summary in More → About & privacy). It covers COPPA, GDPR / UK GDPR and the UK Children's Code, and those laws are easy to meet here because the app processes no personal data.
-- [x] **The "collects nothing" claim is enforced.** Blockly's sprites load locally instead of from static.blockly.com, Electron's spellchecker is off (it can download dictionaries from Google), the font is bundled rather than loaded from Google Fonts, and the e2e test fails on any request to another origin.
+- [x] **The "collects nothing" claim is enforced.** Blockly's sprites load locally instead of from static.blockly.com, Electron's spellchecker is off (it can download dictionaries from Google), the fonts are bundled rather than loaded from Google Fonts, and the e2e test fails on any request to another origin.
 - [x] **Warranty disclaimer and safety notice** in the About dialog and the licence.
 - [x] **No borrowed branding.** The Vite template leftovers are removed (Vite logo favicon, Bluesky/Discord/GitHub/X icon sprite, React/Vite logos).
 

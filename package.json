@@ -1,7 +1,7 @@
 {
   "name": "eaglets-code",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -31,7 +31,8 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
     "@electron/packager": "^20.3.0",
-    "@fontsource-variable/fredoka": "^5.3.0",
+    "@fontsource-variable/hanken-grotesk": "^6.0.1",
+    "@fontsource-variable/league-spartan": "^6.0.1",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",

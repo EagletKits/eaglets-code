@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/fredoka';
+import '@fontsource-variable/hanken-grotesk';
+import '@fontsource-variable/league-spartan';
 import './index.css';
 import App from './App';
 

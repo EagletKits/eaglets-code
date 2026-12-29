@@ -30,7 +30,8 @@ export const BUNDLED_ROOTS = [
   '@codemirror/language',
   '@codemirror/state',
   '@codemirror/view',
-  '@fontsource-variable/fredoka',
+  '@fontsource-variable/hanken-grotesk',
+  '@fontsource-variable/league-spartan',
 ];
 
 const LICENSE_FILE = /^(licen[cs]e|copying|notice)(\.|-|$)/i;

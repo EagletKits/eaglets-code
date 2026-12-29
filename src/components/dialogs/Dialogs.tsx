@@ -58,28 +58,24 @@ export function ConfirmDialog({ title, message, confirm, danger, onConfirm, onCl
   );
 }
 
+const DAYS = ['Day 2', 'Day 3', 'Day 4', 'Any day'] as const;
+
 export function StartersDialog({ onPick, onClose }: { onPick: (s: StarterProject) => void; onClose: () => void }) {
-  const [day, setDay] = useState<string>('All');
-  const days = ['All', 'Day 2', 'Day 3', 'Day 4', 'Any day'];
-  const list = STARTER_PROJECTS.filter((s) => day === 'All' || s.day === day);
   return (
     <Modal title="Starter projects" onClose={onClose} wide>
-      <div className="seg seg-lg" role="tablist">
-        {days.map((d) => (
-          <button key={d} className={d === day ? 'on' : ''} onClick={() => setDay(d)} role="tab" aria-selected={d === day}>
-            {d}
-          </button>
-        ))}
-      </div>
-      <div className="starter-grid">
-        {list.map((s) => (
-          <button key={s.id} className="starter-card" data-day={s.day.replace(/\s+/g, '').toLowerCase()} onClick={() => onPick(s)}>
-            <span className="starter-day">{s.day}</span>
-            <strong>{s.title}</strong>
-            <span className="starter-desc">{s.description}</span>
-          </button>
-        ))}
-      </div>
+      {DAYS.map((day) => (
+        <section key={day} className="starter-day" aria-label={day}>
+          <h3>{day}</h3>
+          <div className="starter-list">
+            {STARTER_PROJECTS.filter((s) => s.day === day).map((s) => (
+              <button key={s.id} className="starter-card" onClick={() => onPick(s)}>
+                <strong>{s.title}</strong>
+                <span className="starter-desc">{s.description}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      ))}
     </Modal>
   );
 }
@@ -324,7 +320,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
       <details className="notices" onToggle={(e) => (e.currentTarget as HTMLDetailsElement).open && loadNotices()}>
         <summary>Open-source software used in Eaglets Code</summary>
         <p className="legal-small">
-          Built with Blockly (Raspberry Pi Foundation, Apache-2.0), React (MIT), CodeMirror (MIT) and the Fredoka font (SIL Open Font License 1.1). The desktop app also uses Electron and Chromium.
+          Built with Blockly (Raspberry Pi Foundation, Apache-2.0), React (MIT), CodeMirror (MIT) and the Hanken Grotesk and League Spartan fonts (SIL Open Font License 1.1). The desktop app also uses Electron and Chromium.
           Full licence texts:
         </p>
         {noticesFailed ? (

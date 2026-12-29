@@ -19,6 +19,22 @@ interface Props extends ToolboxOptions {
   onChange: () => void;
 }
 
+/** Space kept above and beside a program that is too big to centre. */
+const EDGE = 24;
+
+/** Centre the program. One bigger than the window starts from its top or left instead, so the start block shows. */
+export function showWholeProgram(w: Blockly.WorkspaceSvg) {
+  Blockly.svgResize(w);
+  w.scrollCenter();
+  const view = w.getMetricsManager().getViewMetrics();
+  const content = w.getMetricsManager().getContentMetrics();
+  const tooWide = content.width + 2 * EDGE > view.width;
+  const tooTall = content.height + 2 * EDGE > view.height;
+  if (tooWide || tooTall) {
+    w.scroll(tooWide ? EDGE - content.left : w.scrollX, tooTall ? EDGE - content.top : w.scrollY);
+  }
+}
+
 export const BlocklyWorkspace = forwardRef<WorkspaceHandle, Props>(function BlocklyWorkspace(
   { beginner, buzzerEnabled, onChange },
   ref,
