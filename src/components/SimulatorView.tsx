@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ARENA, MAZE_WALLS, OPEN_OBSTACLES, ROBOT_SIZE, WHEEL_BASE, type SimRobot, type Gesture } from '../sim/simRobot';
+import { ARENA, MAZE_WALLS, OPEN_OBSTACLES, ROBOT_SIZE, type SimRobot, type Gesture } from '../sim/simRobot';
+import { kitPainter } from '../sim/drawKit';
 
 interface Props {
   robot: SimRobot;
@@ -36,6 +37,7 @@ export function SimulatorView({ robot, running, advanced }: Props) {
     floor.width = ARENA.w * SCALE;
     floor.height = ARENA.h * SCALE;
     let floorKey = '';
+    const paintKit = kitPainter(SCALE * 2);
     const drawFloor = () => {
       const key = robot.obstacles.map((o) => `${o.x},${o.y},${o.w},${o.h}`).join(';');
       if (key === floorKey) return;
@@ -97,45 +99,7 @@ export function SimulatorView({ robot, running, advanced }: Props) {
       g.lineTo(0, -ROBOT_SIZE.h / 2 - d);
       g.stroke();
       g.setLineDash([]);
-      // The kit from above: tyres, yellow motors, birch base with clipped front corners, green board.
-      const [w, h] = [ROBOT_SIZE.w / 2, ROBOT_SIZE.h / 2];
-      g.fillStyle = '#1c1c1c';
-      for (const x of [-WHEEL_BASE / 2, WHEEL_BASE / 2]) g.fillRect(x - 1.3, 0, 2.6, 7);
-      g.fillStyle = '#f5cd43';
-      for (const x of [-w - 0.5, w - 2.5]) g.fillRect(x, 1.5, 3, 4);
-      g.fillStyle = '#ecd9b0';
-      g.strokeStyle = '#4b3221';
-      g.lineWidth = 0.6;
-      g.beginPath();
-      g.moveTo(-w + 1.5, h);
-      g.lineTo(w - 1.5, h);
-      g.lineTo(w - 1.5, -h + 2);
-      g.lineTo(w - 3.5, -h);
-      g.lineTo(-w + 3.5, -h);
-      g.lineTo(-w + 1.5, -h + 2);
-      g.closePath();
-      g.fill();
-      g.stroke();
-      g.fillStyle = '#08665b';
-      g.fillRect(-3.6, -3.5, 7.2, 9.5);
-      // The distance sensor's two round eyes show which way is forward.
-      g.fillStyle = '#1a5fbe';
-      g.fillRect(-4, -h - 1.2, 8, 2.2);
-      g.fillStyle = '#e8edf5';
-      for (const x of [-2.1, 2.1]) {
-        g.beginPath();
-        g.arc(x, -h - 0.1, 1, 0, Math.PI * 2);
-        g.fill();
-      }
-      // LED stick behind it.
-      g.fillStyle = '#1c1c1c';
-      g.fillRect(-6, -h + 2.2, 12, 2.4);
-      for (let i = 0; i < 8; i++) {
-        g.fillStyle = robot.displayLed(i);
-        g.beginPath();
-        g.arc(-5.1 + i * 1.46, -h + 3.4, 0.68, 0, Math.PI * 2);
-        g.fill();
-      }
+      paintKit(g, (i) => robot.displayLed(i));
       g.restore();
       // Straight to the page: a React update per frame would redo the whole panel.
       setText(readout.current, `Distance ${Math.round(d)} cm`);

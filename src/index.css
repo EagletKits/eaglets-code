@@ -451,24 +451,47 @@ textarea {
 .robot-face {
   flex-shrink: 0;
 }
-.rf-head {
-  fill: var(--birch);
+.rf-white,
+.rf-shell,
+.rf-dark,
+.rf-beak,
+.rf-eyes,
+.rf-bulb {
   stroke: var(--tyre);
-  stroke-width: 2.5;
-}
-.rf-stroke {
-  fill: none;
-  stroke: var(--tyre);
-  stroke-width: 2.5;
+  stroke-width: 48;
+  stroke-linejoin: round;
   stroke-linecap: round;
+}
+.rf-white {
+  fill: #fff;
+}
+.rf-shell {
+  fill: #eceef3;
+}
+.rf-dark {
+  fill: #4b4446;
+}
+.rf-beak {
+  fill: #efbf77;
+  stroke-width: 36;
+}
+.rf-eyes {
+  fill: none;
+}
+.rf-cheek {
+  fill: #fbc9c5;
+}
+.rf-gear {
+  fill: none;
+  stroke: #83868f;
+  stroke-width: 56;
+}
+.rf-teeth {
+  stroke-width: 44;
+  stroke-dasharray: 46 46;
 }
 .rf-bulb {
   fill: var(--rule);
-  stroke: var(--tyre);
-  stroke-width: 2;
-}
-.rf-eye {
-  fill: var(--tyre);
 }
 .robot-face-ready .rf-bulb,
 .robot-face-running .rf-bulb {
