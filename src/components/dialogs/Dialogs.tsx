@@ -295,7 +295,7 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
       <p>
         <b>Eaglets Code {__APP_VERSION__}</b>. Block and Python programming for the Eaglets robot kit.
         <br />
-        Copyright © 2026 Eaglets. Free and open-source under the MIT License.
+        Copyright © 2027 Eaglets. Free and open-source under the MIT License.
       </p>
 
       <h3>Your privacy</h3>
